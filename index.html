@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>릴레이쓱쓱 - 우리 반 그림 릴레이</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FEF3E0;--line:#F5DDB8;--brown:#5A3A28;--dark:#3B2418;--soft:#7A5A44;--yellow:#F0B43C;--green:#7CC66A;--paper:#FFFDF8;--red:#C8553D;--board:#2e5a45}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 Jua,sans-serif;color:var(--brown);background-color:var(--bg);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:24px 24px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}.wrap{max-width:1200px;margin:auto;padding:18px 14px 50px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:clamp(34px,5vw,48px);margin:0;color:var(--yellow);-webkit-text-stroke:2px var(--brown);paint-order:stroke fill;text-shadow:0 4px 0 var(--brown)}
+.logo{display:flex;align-items:center;gap:12px}.mascot{font-size:48px}
+.card{background:var(--paper);border:3px solid var(--brown);border-radius:20px;box-shadow:0 5px 0 var(--brown);padding:16px;margin:12px 0}
+h2{margin:0 0 12px;font-size:23px}.muted{color:var(--soft);font-size:14px}
+button,.btn{min-height:44px;border:2px solid var(--brown);border-radius:13px;background:var(--yellow);padding:8px 15px;box-shadow:0 3px 0 var(--brown)}
+button.secondary{background:white}button.green{background:var(--green)}button.red{background:var(--red);color:white}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{min-height:46px;border:2px solid var(--brown);border-radius:12px;padding:8px 12px;background:white;max-width:100%}
+input[type=text]{width:100%}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.home{max-width:520px;margin:35px auto;text-align:center}.home .card{text-align:left}
+.hidden{display:none!important}.code{font-size:32px;letter-spacing:8px;background:#fff;border:3px dashed var(--brown);border-radius:14px;padding:8px 18px;display:inline-block}
+.board{background:var(--board);border:10px solid #a8743f;border-radius:15px;color:white;padding:14px;min-height:260px}
+.group{border:2px dashed #ffffff88;border-radius:13px;padding:10px;margin:8px 0}
+.seat{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px;border-bottom:1px solid #ffffff33}
+.pill{display:inline-block;border-radius:8px;background:#fff;color:var(--dark);padding:4px 9px;margin:3px}
+.pill.me{background:var(--yellow)}.pill.empty{background:#ffffff22;color:#fff;border:1px dashed #fff}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:14px;align-items:start}
+@media(max-width:850px){.layout{grid-template-columns:1fr}}
+canvas{display:block;width:100%;aspect-ratio:4/3;background:white;border:3px solid var(--brown);border-radius:12px;touch-action:none}
+.tools{display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:center;margin:10px 0}
+.color{width:34px;height:34px;border-radius:50%;padding:0;border:3px solid var(--brown)}.color.active{outline:3px solid var(--yellow);outline-offset:2px}
+.timer{font-size:44px;text-align:center;color:var(--red)}.notice{font-size:clamp(25px,5vw,42px);text-align:center;padding:28px 10px}
+.result-img{width:100%;max-width:360px;border:3px solid var(--brown);border-radius:12px;background:white}
+.score{font-size:22px;display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:7px}
+footer{text-align:center;color:var(--soft);font-size:13px;margin-top:28px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="logo"><div class="mascot">🖍️</div><div><h1>릴레이쓱쓱</h1><div>친구들과 이어 그리고 맞히는 교실 그림 게임</div></div></div><div class="row"><button class="secondary" id="homeBtn">처음 화면</button></div></header>
+<main id="app"><section class="home"><div class="card"><h2>불러오는 중…</h2></div></section></main>
+<footer>교실에서 함께하는 그림 릴레이 · 익명으로 참여합니다.</footer>
+</div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInAnonymously} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getDatabase,ref,get,set,update,remove,onValue,runTransaction,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* Firebase 콘솔에서 만든 프로젝트의 웹 앱 설정으로 아래 값을 교체하세요. */
+const firebaseConfig = {
+  apiKey: "AIzaSyBw7P-OeYH1WBRe01vb6cjp7Pd2KRbeHXk",
+  authDomain: "relay-sketch-class.firebaseapp.com",
+  databaseURL: "https://relay-sketch-class-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "relay-sketch-class",
+  appId: "1:869447994984:web:75ea46968dfb5837a935dd",
+  measurementId: "G-DJ1P8VM5GR"
+};
+const appEl=document.querySelector('#app');
+let db,uid,roomCode=null,room=null,role=null,me=null,unsub=null,timerId=null;
+let drawing=false,last=null,color='#222222',width=5,eraser=false,strokes=[],canvas,ctx;
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const roomRef=()=>ref(db,'rooms/'+roomCode);
+const say=(m)=>{let el=$('#msg');if(el)el.textContent=m};
+const code=()=>String(Math.floor(1000+Math.random()*9000));
+const defaults=()=>({status:'lobby',createdAt:Date.now(),settings:{groups:3,seconds:30,mode:'team',topic:'학교생활',customWords:'',round:1},students:{},scores:{},turn:0,words:{},drawings:{},revealed:false,answers:{},results:{}});
+
+await signInAnonymously(getAuth(initializeApp(firebaseConfig))).then(async cred=>{uid=cred.user.uid;db=getDatabase();home();}).catch(e=>{appEl.innerHTML='<div class="card">Firebase 연결에 실패했어요. firebaseConfig와 익명 로그인을 확인해 주세요.<p class="muted">'+esc(e.message)+'</p></div>';});
+function home(){clearSub();role=null;roomCode=null;appEl.innerHTML=`
+<section class="home"><div class="card"><h2>🎨 선생님인가요, 학생인가요?</h2>
+<button class="btn" style="width:100%;margin:5px 0" id="teacher">선생님 · 방 만들기</button>
+<div class="muted" style="text-align:center;margin:8px">또는</div>
+<label>학생 이름 또는 번호</label><input id="studentName" maxlength="12" placeholder="예: 민수 / 6번">
+<label style="display:block;margin-top:10px">방 코드 4자리</label><input id="joinCode" maxlength="4" inputmode="numeric" placeholder="선생님이 알려준 코드">
+<button class="green" style="width:100%;margin-top:12px" id="join">학생으로 입장하기</button><p id="msg" class="muted"></p></div>
+<p class="muted">학생은 선생님이 만든 방 코드로 입장해요.</p></section>`;
+$('#teacher').onclick=createRoom;$('#join').onclick=joinRoom;}
+function clearSub(){if(unsub){unsub();unsub=null}if(timerId){clearInterval(timerId);timerId=null}}
+async function createRoom(){
+ roomCode=code();role='teacher';me={uid,name:'선생님'};
+ await set(roomRef(),{...defaults(),teacher:uid});
+ listen();teacherView();
+}
+async function joinRoom(){
+ const name=$('#studentName').value.trim(),c=$('#joinCode').value.trim();
+ if(!name||!/^\d{4}$/.test(c)){say('이름과 네 자리 방 코드를 입력해 주세요.');return}
+ roomCode=c;role='student';me={uid,name};
+ const snap=await get(roomRef());if(!snap.exists()){roomCode=null;say('방을 찾을 수 없어요. 코드를 확인해 주세요.');return}
+ const r=snap.val();if(r.status==='ended'){say('종료된 방이에요.');return}
+ await update(ref(db,`rooms/${roomCode}/students/${uid}`),{uid,name,group:0,seat:0,joinedAt:Date.now()});
+ listen();studentView();
+}
+function listen(){clearSub();unsub=onValue(roomRef(),s=>{if(!s.exists()){home();return}room=s.val();if(role==='teacher')teacherView();else studentView();});}
+function teacherView(){
+ if(!room)return;
+ const students=Object.values(room.students||{}).sort((a,b)=>(a.group-b.group)||(a.seat-b.seat));
+ const settings=room.settings||{};
+ appEl.innerHTML=`<div class="layout"><section>
+ <div class="card"><h2>🧑‍🏫 선생님 화면 <span class="muted">방 코드</span></h2><div class="code">${roomCode}</div>
+ <p class="muted">학생들에게 주소와 방 코드를 알려 주세요. 먼저 선택한 학생이 자리를 차지합니다.</p>
+ <div class="row"><button class="secondary" id="copy">방 코드 복사</button><button class="red" id="end">수업 종료</button></div></div>
+ <div class="card"><h2>자리 배치</h2><div class="board"><div class="grid" id="seats"></div><div class="group"><b>대기 중</b><div id="waiting"></div></div></div>
+ <p class="muted">학생 이름을 눌러 분단·번호를 배정할 수 있어요. 자리 변경은 학생 이름을 선택한 뒤 빈 자리를 눌러 주세요.</p></div>
+ <div class="card"><h2>게임 설정</h2><div class="row">분단 수 <select id="groups">${[2,3,4,5,6].map(n=>`<option ${settings.groups===n?'selected':''}>${n}</option>`).join('')}</select>
+ 1인당 시간 <select id="seconds">${[20,30,40,60].map(n=>`<option ${settings.seconds===n?'selected':''}>${n}초</option>`).join('')}</select>
+ 모드 <select id="mode"><option value="team" ${settings.mode==='team'?'selected':''}>협동 모드</option><option value="relay" ${settings.mode==='relay'?'selected':''}>전달 모드</option></select></div>
+ <p class="muted">협동 모드: 마지막 학생을 제외한 모두가 제시어를 알아요. 전달 모드: 첫 번째 학생만 제시어를 알아요.</p>
+ 주제 <select id="topic"><option>속담</option><option>사자성어</option><option>역사</option><option>학교생활</option><option>영화</option><option>직업</option><option>직접 입력</option></select>
+ <input id="words" placeholder="직접 입력: 제시어를 쉼표로 구분" value="${esc(settings.customWords||'')}" style="margin-top:8px">
+ <div class="row" style="margin-top:12px"><button id="saveSettings" class="secondary">설정 저장</button><button id="start" class="green">게임 시작</button></div><p id="msg" class="muted"></p></div>
+ </section><aside>
+ <div class="card"><h2>진행 상황</h2><div class="muted">참가 학생 ${students.length}명</div><div id="order"></div></div>
+ <div class="card"><h2>점수</h2><div id="scores"></div></div>
+ ${room.status==='playing'?`<div class="card"><h2>게임 진행</h2><p>현재 ${room.round||1}판 · ${room.turn||0}번째 순서</p><button id="reveal" class="green">모두 화면 공개</button><button id="next" class="secondary">다음 순서</button><button id="answerPhase" class="secondary">정답 제출 단계</button></div>`:''}
+ ${room.status==='answers'?`<div class="card"><h2>정답 확인</h2><div id="answerList"></div><button id="showAnswers" class="green">정답 공개 및 점수 반영</button><button id="newRound" class="secondary">다음 판 시작</button></div>`:''}
+ </aside></div>`;
+ $('#copy').onclick=()=>navigator.clipboard?.writeText(roomCode);
+ $('#end').onclick=async()=>{if(confirm('방과 점수, 그림을 모두 삭제하고 종료할까요?')){await remove(roomRef());home();}};
+ $('#groups').value=settings.groups||3;$('#seconds').value=settings.seconds||30;$('#mode').value=settings.mode||'team';$('#topic').value=settings.topic||'학교생활';
+ $('#saveSettings').onclick=saveSettings;$('#start').onclick=startGame;
+ $('#reveal')?.addEventListener('click',()=>update(roomRef(),{revealed:true}));
+ $('#next')?.addEventListener('click',nextTurn);$('#answerPhase')?.addEventListener('click',()=>update(roomRef(),{status:'answers',revealed:true}));
+ $('#showAnswers')?.addEventListener('click',scoreAnswers);$('#newRound')?.addEventListener('click',newRound);
+ renderSeats(students,settings.groups||3);renderOrder(students);renderScores();
+ if(room.status==='answers')renderAnswers();
+}
+function renderSeats(students,n){
+ const el=$('#seats'),wait=$('#waiting');if(!el)return;
+ el.innerHTML=Array.from({length:n},(_,g)=>`<div class="group"><b>${g+1}분단</b>${Array.from({length:Math.max(3,Math.ceil(students.length/n)+1)},(_,i)=>{const st=students.find(x=>x.group===g+1&&x.seat===i+1);return `<div class="seat"><span>${i+1}번</span>${st?`<button class="pill ${st.uid===uid?'me':''}" data-st="${st.uid}">${esc(st.name)}</button>`:`<button class="pill empty" data-seat="${g+1},${i+1}">빈자리</button>`}</div>`}).join('')}</div>`).join('');
+ wait.innerHTML=students.filter(s=>!s.group).map(s=>`<button class="pill" data-st="${s.uid}">${esc(s.name)}</button>`).join('')||'<span class="muted">대기 학생 없음</span>';
+ let selected=null;
+ document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{selected=b.dataset.st;document.querySelectorAll('[data-st]').forEach(x=>x.style.outline='');b.style.outline='3px solid #e66'});
+ document.querySelectorAll('[data-seat]').forEach(b=>b.onclick=async()=>{if(!selected){say('먼저 학생 이름을 선택해 주세요.');return}const [g,s]=b.dataset.seat.split(',').map(Number);const occupied=students.find(x=>x.group===g&&x.seat===s);if(occupied){say('이미 선택된 자리예요.');return}await update(ref(db,`rooms/${roomCode}/students/${selected}`),{group:g,seat:s});selected=null;});
+}
+function renderOrder(students){const el=$('#order');if(!el)return;el.innerHTML=students.map(s=>`<div class="score">${s.group?`${s.group}분단 ${s.seat}번`:'대기'} · ${esc(s.name)}</div>`).join('')}
+function renderScores(){const el=$('#scores');if(!el)return;el.innerHTML=Object.entries(room.scores||{}).sort((a,b)=>b[1]-a[1]).map(([g,v])=>`<div class="score">${g}분단 <b>${v}점</b></div>`).join('')||'아직 점수가 없어요.'}
+async function saveSettings(){const s={groups:+$('#groups').value,seconds:parseInt($('#seconds').value),mode:$('#mode').value,topic:$('#topic').value,customWords:$('#words').value,round:room.settings?.round||1};await update(ref(db,`rooms/${roomCode}/settings`),s);say('설정을 저장했어요.')}
+async function startGame(){
+ const n=+$('#groups').value,students=Object.values(room.students||{}),words=makeWords($('#topic').value,$('#words').value);
+ for(let g=1;g<=n;g++){const members=students.filter(s=>s.group===g&&s.seat>0);if(members.length<3||!members.some(s=>s.seat===1)){say(`${g}분단은 3명 이상, 1번 자리가 필요해요.`);return}}
+ if(!students.length){say('학생이 먼저 입장해야 해요.');return}
+ const chosen={};for(let g=1;g<=n;g++)chosen[g]=words[(g-1)%words.length];
+ await update(roomRef(),{status:'playing',turn:1,revealed:false,words:chosen,drawings:{},answers:{},results:{},settings:{groups:n,seconds:parseInt($('#seconds').value),mode:$('#mode').value,topic:$('#topic').value,customWords:$('#words').value,round:room.settings?.round||1},turnStartedAt:Date.now()});
+}
+function makeWords(topic,custom){if(topic==='직접 입력')return custom.split(',').map(x=>x.trim()).filter(Boolean);const bank={학교생활:['운동회에서 이어달리기','급식 시간의 즐거움','현장 체험 학습','교실에서 키우는 식물','친구와 화해하기'],속담:['가는 말이 고와야 오는 말이 곱다','티끌 모아 태산','세 살 버릇 여든까지 간다'],사자성어:['전화위복','우공이산','일석이조'],역사:['거북선','세종대왕','독립운동'],영화:['겨울왕국','라이온 킹','인사이드 아웃'],직업:['소방관','우주비행사','요리사']};return bank[topic]||bank.학교생활}
+async function nextTurn(){const students=Object.values(room.students||{}).filter(s=>s.group&&s.seat).sort((a,b)=>a.seat-b.seat);const max=Math.max(...students.map(s=>s.seat));if(room.turn>=max){await update(roomRef(),{status:'answers',revealed:true});return}await update(roomRef(),{turn:room.turn+1,revealed:false,turnStartedAt:Date.now()})}
+function renderAnswers(){const el=$('#answerList');if(!el)return;el.innerHTML=Object.entries(room.answers||{}).map(([g,a])=>`<div class="score">${g}분단: ${esc(a.text)} <span>${a.done?'제출':'미제출'}</span></div>`).join('')}
+async function scoreAnswers(){const answers=room.answers||{},results={};let rank=0;Object.keys(answers).sort((a,b)=>(answers[a].at||0)-(answers[b].at||0)).forEach(g=>{if(answers[g].correct){rank++;results[g]=rank}});const scores={...(room.scores||{})};for(const [g,r] of Object.entries(results))scores[g]=(scores[g]||0)+(Object.keys(results).length-r+1);await update(roomRef(),{results,scores,answersRevealed:true});}
+async function newRound(){await update(roomRef(),{status:'lobby',turn:0,revealed:false,drawings:{},answers:{},results:{},'settings/round':(room.settings?.round||1)+1})}
+function studentView(){
+ if(!room)return;const s=room.students?.[uid];if(!s){home();return}
+ if(room.status==='lobby'){appEl.innerHTML=`<section class="home"><div class="card"><h2>🙋 ${esc(me.name)}님, 입장했어요!</h2><p>방 코드 <b class="code">${roomCode}</b></p><p>원하는 분단과 번호를 선택해 주세요.</p><div class="grid">${Array.from({length:room.settings?.groups||3},(_,g)=>`<div class="card"><b>${g+1}분단</b>${Array.from({length:8},(_,i)=>{const taken=Object.values(room.students||{}).some(x=>x.group===g+1&&x.seat===i+1&&x.uid!==uid);return `<button class="${s.group===g+1&&s.seat===i+1?'green':'secondary'}" data-pick="${g+1},${i+1}" ${taken?'disabled':''}>${i+1}번 ${taken?'(선택됨)':''}</button>`}).join(' ')}</div>`).join('')}</div><p class="muted">선생님이 게임을 시작할 때까지 기다려 주세요.</p></div></section>`;
+ document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const [g,p]=b.dataset.pick.split(',').map(Number);update(ref(db,`rooms/${roomCode}/students/${uid}`),{group:g,seat:p})});return}
+ if(room.status==='answers'){answerView(s);return}
+ if(room.status==='ended'){home();return}
+ playView(s);
+}
+function answerView(s){const g=s.group;appEl.innerHTML=`<section class="home"><div class="card"><h2>🧩 정답을 맞혀 보세요!</h2><p>${g}분단의 그림을 보고 정답을 적어 주세요.</p>${room.drawings?.[g]?`<img class="result-img" src="${room.drawings[g]}">`:''}<input id="answer" placeholder="정답 입력" maxlength="40"><button id="sendAnswer" class="green" style="width:100%;margin-top:10px">정답 제출</button><p class="muted" id="msg">${room.answers?.[g]?.done?'제출했어요. 선생님 발표를 기다려 주세요.':''}</p></div></section>`;
+ $('#sendAnswer').onclick=async()=>{const text=$('#answer').value.trim();if(!text)return;await update(ref(db,`rooms/${roomCode}/answers/${g}`),{text,done:true,at:Date.now(),correct:false});say('제출했어요! 선생님에게 정답 확인을 요청해 주세요.')}}
+function playView(s){
+ const turn=room.turn||1,active=Object.values(room.students||{}).find(x=>x.group===s.group&&x.seat===turn),isMe=active?.uid===uid;
+ const word=room.words?.[s.group],canKnow=room.settings?.mode==='team'?s.seat!==Math.max(...Object.values(room.students||{}).filter(x=>x.group===s.group).map(x=>x.seat)):s.seat===1;
+ const base=room.drawings?.[s.group]||'';
+ appEl.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><b>${s.group}분단 · ${s.seat}번</b><b>${esc(s.name)}</b></div>
+ ${isMe?`<div class="notice">✏️ 지금은 ${turn}번 친구 차례!</div><div class="timer" id="timer"></div><div class="muted" style="text-align:center">제시어: <b>${canKnow?esc(word):'전달 모드에서는 1번만 확인'}</b></div><canvas id="paint" width="960" height="720"></canvas>
+ <div class="tools"><button class="color active" data-color="#222222" style="background:#222"></button><button class="color" data-color="#e53935" style="background:#e53935"></button><button class="color" data-color="#1976d2" style="background:#1976d2"></button><button class="color" data-color="#2e9d50" style="background:#2e9d50"></button><button class="color" data-color="#f3c623" style="background:#f3c623"></button><button id="eraser" class="secondary">지우개</button><button id="undo" class="secondary">되돌리기</button><button id="clear" class="secondary">내 그림 지우기</button><button id="finish" class="green">그림 완료</button></div>
+ `:`<div class="notice">🙈 눈을 꼭 감고 엎드리세요!<p class="muted">다른 친구의 그림을 보면 안 돼요.</p></div>`}
+ <p class="muted" style="text-align:center">선생님이 모두 화면 공개를 누르면 다음 친구 차례로 넘어가요.</p></div>`;
+ if(isMe){setupCanvas(base,s.group);startTimer(room.settings?.seconds||30);$('#finish').onclick=finishDrawing;$('#undo').onclick=()=>{strokes.pop();redraw()};$('#clear').onclick=()=>{strokes=[];redraw()};$('#eraser').onclick=()=>{eraser=!eraser;$('#eraser').classList.toggle('green',eraser)};document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{color=b.dataset.color;eraser=false;document.querySelectorAll('[data-color]').forEach(x=>x.classList.remove('active'));b.classList.add('active')})}
+}
+let backgroundImage=null;
+function setupCanvas(base,group){canvas=$('#paint');ctx=canvas.getContext('2d');strokes=[];backgroundImage=null;if(base){backgroundImage=new Image();backgroundImage.onload=redraw;backgroundImage.src=base}redraw();
+ const pos=e=>{const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}};
+ canvas.onpointerdown=e=>{drawing=true;last=pos(e);strokes.push({color:eraser?'#ffffff':color,width:eraser?35:width,pts:[last]});canvas.setPointerCapture(e.pointerId);redraw()};
+ canvas.onpointermove=e=>{if(!drawing)return;last=pos(e);strokes[strokes.length-1].pts.push(last);redraw()};
+ canvas.onpointerup=canvas.onpointercancel=()=>{drawing=false};
+}
+function redraw(){if(!ctx)return;ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);if(backgroundImage?.complete)ctx.drawImage(backgroundImage,0,0,canvas.width,canvas.height);for(const st of strokes){ctx.strokeStyle=st.color;ctx.lineWidth=st.width;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();st.pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke()}}
+function startTimer(seconds){let left=seconds;const el=$('#timer');if(timerId)clearInterval(timerId);const tick=()=>{if(el)el.textContent=`${left}초`;if(left<=0){clearInterval(timerId);timerId=null;finishDrawing()}left--};tick();timerId=setInterval(tick,1000)}
+async function finishDrawing(){if(!canvas)return;if(timerId){clearInterval(timerId);timerId=null}const data=canvas.toDataURL('image/jpeg',.78),g=room.students[uid].group;await update(ref(db,`rooms/${roomCode}/drawings`),{[g]:data});canvas=null;appEl.innerHTML='<div class="card notice">그림을 제출했어요!<p class="muted">선생님이 다음 차례를 열 때까지 기다려 주세요.</p></div>'}
+$('#homeBtn').onclick=()=>{if(confirm('처음 화면으로 돌아갈까요?'))home()};
+</script>
+</body></html>
